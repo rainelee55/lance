@@ -2020,13 +2020,18 @@ async fn test_root_table_name_must_be_one_path_segment(
     create_scalar_table(&namespace, "v").await;
     let mut expected_tables = vec!["v.lance".to_string()];
     if name.contains(['?', '#', '%']) {
-        create_scalar_table(&namespace, name).await;
-        let dataset = open_dataset(&namespace, name).await;
+        let location = if cfg!(windows) && name.contains('?') {
+            // Windows cannot create a directory containing a literal question mark.
+            namespace.table_full_uri(name).unwrap()
+        } else {
+            create_scalar_table(&namespace, name).await;
+            expected_tables.push(format!("{name}.lance"));
+            open_dataset(&namespace, name).await.uri().to_owned()
+        };
         assert_eq!(
-            Url::parse(dataset.uri()).unwrap().to_file_path().unwrap(),
+            Url::parse(&location).unwrap().to_file_path().unwrap(),
             root.join(format!("{name}.lance"))
         );
-        expected_tables.push(format!("{name}.lance"));
     } else {
         assert_refused(&namespace, name).await;
     }
