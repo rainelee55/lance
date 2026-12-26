@@ -312,18 +312,7 @@ impl DirectoryNamespace {
             .into());
         }
 
-        // `table_full_uri` appends the raw name to the root URI, where these
-        // characters would end the path or decode into a different one.
         manifest::root_table_dir_name(&id[0])?;
-        if id[0].contains(['?', '#', '%']) {
-            return Err(NamespaceError::InvalidInput {
-                message: format!(
-                    "A directory-listed table name must not contain '?', '#' or '%', got {:?}",
-                    id[0]
-                ),
-            }
-            .into());
-        }
         Ok(id[0].clone())
     }
 
@@ -842,17 +831,23 @@ impl DirectoryNamespace {
 
     /// The location returned to callers for a root table. A relative root is
     /// absolute here, so the location names this table from any directory.
-    pub(super) fn table_full_uri(&self, table_name: &str) -> String {
+    pub(super) fn table_full_uri(&self, table_name: &str) -> Result<String> {
         Self::table_uri_under(&self.root, table_name)
     }
 
     /// The URI to open a root table at, under the root resolved at build time.
-    pub(super) fn table_open_uri(&self, table_name: &str) -> String {
+    pub(super) fn table_open_uri(&self, table_name: &str) -> Result<String> {
         Self::table_uri_under(&self.resolved_root, table_name)
     }
 
-    pub(super) fn table_uri_under(root: &str, table_name: &str) -> String {
-        format!("{root}/{table_name}.lance")
+    pub(super) fn table_uri_under(root: &str, table_name: &str) -> Result<String> {
+        // Preserve plain filesystem locations for ordinary names. URI delimiters
+        // need the same segment encoding as manifest-backed creates.
+        if table_name.contains(['?', '#', '%']) {
+            manifest::ManifestNamespace::construct_full_uri(root, &format!("{table_name}.lance"))
+        } else {
+            Ok(format!("{root}/{table_name}.lance"))
+        }
     }
 
     /// Get the object store path for a table (relative to base_path)

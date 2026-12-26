@@ -84,7 +84,7 @@ impl DirectoryNamespace {
             return Err(NamespaceError::TableNotFound { message: table_id }.into());
         }
 
-        let table_uri = Self::table_uri_under(location_root, &table_name);
+        let table_uri = Self::table_uri_under(location_root, &table_name)?;
 
         // Atomically check table existence and deregistration status
         let status = self.check_table_status(&table_name).await?;
@@ -124,7 +124,7 @@ impl DirectoryNamespace {
             .describe(
                 &request,
                 &table_name,
-                &self.table_open_uri(&table_name),
+                &self.table_open_uri(&table_name)?,
                 is_only_declared,
             )
             .await?;

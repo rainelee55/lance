@@ -1988,7 +1988,7 @@ fn root_location(dir: &std::path::Path, as_uri: bool) -> String {
 
 /// A root table lives at `{name}.lance`, so a name that is not one path segment
 /// must be refused before it can reach another table's directory or leave the root.
-/// Manifest mode encodes the URI segment, so it keeps names with URI delimiters.
+/// URI delimiters are literal characters in that segment in both modes.
 #[rstest]
 #[tokio::test]
 async fn test_root_table_name_must_be_one_path_segment(
@@ -2019,8 +2019,13 @@ async fn test_root_table_name_must_be_one_path_segment(
         .unwrap();
     create_scalar_table(&namespace, "v").await;
     let mut expected_tables = vec!["v.lance".to_string()];
-    if manifest_enabled && name.contains(['?', '#', '%']) {
+    if name.contains(['?', '#', '%']) {
         create_scalar_table(&namespace, name).await;
+        let dataset = open_dataset(&namespace, name).await;
+        assert_eq!(
+            Url::parse(dataset.uri()).unwrap().to_file_path().unwrap(),
+            root.join(format!("{name}.lance"))
+        );
         expected_tables.push(format!("{name}.lance"));
     } else {
         assert_refused(&namespace, name).await;
